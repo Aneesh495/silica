@@ -9,7 +9,7 @@ build:
 	@cmake --build $(BUILD_DIR) --parallel
 
 test: build
-	@cd $(BUILD_DIR) && ctest --output-on-failure || ./$(BUILD_DIR)/silica_tests
+	@cd "$(BUILD_DIR)" && ctest --output-on-failure
 
 bench: build
 	@./$(BUILD_DIR)/silica_bench

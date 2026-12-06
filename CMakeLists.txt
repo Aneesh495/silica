@@ -77,10 +77,12 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/src/app/main.cpp")
 endif()
 
 # Test Suite Executable
+enable_testing()
 file(GLOB_RECURSE TEST_SOURCES "tests/*.cpp")
 if(TEST_SOURCES)
     add_executable(silica_tests ${TEST_SOURCES})
     target_link_libraries(silica_tests PRIVATE silica_core)
+    add_test(NAME silica_tests COMMAND silica_tests)
 endif()
 
 # Benchmark Suite Executable
