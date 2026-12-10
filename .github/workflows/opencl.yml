@@ -1,0 +1,27 @@
+name: OpenCL tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  opencl:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install OpenCL headers, loader and CPU runtime
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ocl-icd-opencl-dev pocl-opencl-icd
+      - name: Configure and build Release from scratch
+        run: |
+          cmake -S . -B "$RUNNER_TEMP/silica build" -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON
+          cmake --build "$RUNNER_TEMP/silica build" --parallel 2
+      - name: Run the OpenCL test suite
+        run: ctest --test-dir "$RUNNER_TEMP/silica build" --output-on-failure --no-tests=error
