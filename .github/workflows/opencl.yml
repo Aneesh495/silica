@@ -15,6 +15,10 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Verify the source checker from a build-named checkout
+        run: |
+          python3 -m unittest discover -s scripts/tests
+          python3 scripts/verify_dashes.py
       - name: Install OpenCL headers, loader and CPU runtime
         run: |
           sudo apt-get update

@@ -35,8 +35,7 @@ def main():
     all_errors = []
     
     for dirpath, dirnames, filenames in os.walk(root_dir):
-        if '.git' in dirpath or 'build' in dirpath:
-            continue
+        dirnames[:] = [name for name in dirnames if name not in {'.git', 'build'}]
         for fname in filenames:
             ext = os.path.splitext(fname)[1]
             if ext in ALLOWED_EXTENSIONS or fname in ['Makefile', 'CMakeLists.txt', 'LICENSE']:
