@@ -4,12 +4,34 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
+import importlib.util
+import io
+from contextlib import redirect_stdout
 
 
 SCRIPT = Path(__file__).resolve().parents[1] / 'verify_dashes.py'
 
 
 class SourceTraversal(unittest.TestCase):
+    def test_traversal_failure_cannot_report_success(self):
+        spec = importlib.util.spec_from_file_location('silica_checker', SCRIPT)
+        checker = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(checker)
+
+        def fail_walk(_root, onerror=None):
+            if onerror is not None:
+                onerror(PermissionError(13, 'Permission denied', 'blocked'))
+            return iter(())
+
+        out = io.StringIO()
+        with patch.object(checker.os, 'walk', side_effect=fail_walk), redirect_stdout(out):
+            with self.assertRaises(SystemExit) as result:
+                checker.main()
+        self.assertEqual(result.exception.code, 1)
+        self.assertIn('Permission denied', out.getvalue())
+        self.assertNotIn('PASS:', out.getvalue())
+
     def test_build_named_checkout_still_scans_source(self):
         with tempfile.TemporaryDirectory(prefix='silica-build-checkout-') as temporary:
             root = Path(temporary)
