@@ -34,7 +34,10 @@ def main():
     root_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     all_errors = []
     
-    for dirpath, dirnames, filenames in os.walk(root_dir):
+    def record_walk_error(error):
+        all_errors.append(f"{error.filename}: traversal error: {error}")
+
+    for dirpath, dirnames, filenames in os.walk(root_dir, onerror=record_walk_error):
         dirnames[:] = [name for name in dirnames if name not in {'.git', 'build'}]
         for fname in filenames:
             ext = os.path.splitext(fname)[1]
@@ -44,7 +47,7 @@ def main():
                 all_errors.extend(errors)
                 
     if all_errors:
-        print(f"FAILED: Found {len(all_errors)} dash violations:")
+        print(f"FAILED: Found {len(all_errors)} source checker error(s):")
         for err in all_errors:
             print("  " + err)
         sys.exit(1)
