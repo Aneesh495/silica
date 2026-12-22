@@ -32,6 +32,18 @@ class SourceTraversal(unittest.TestCase):
         self.assertIn('Permission denied', out.getvalue())
         self.assertNotIn('PASS:', out.getvalue())
 
+    def test_invalid_utf8_cannot_report_success(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            (root / "scripts").mkdir()
+            scan = root / "scripts" / SCRIPT.name
+            shutil.copy(SCRIPT, scan)
+            (root / "sample.txt").write_bytes(b"invalid \xff text")
+            result = subprocess.run([sys.executable, scan], cwd=root,
+                                    capture_output=True, text=True)
+            self.assertEqual(result.returncode, 1, result.stdout)
+            self.assertIn("sample.txt: read error:", result.stdout)
+
     def test_build_named_checkout_still_scans_source(self):
         with tempfile.TemporaryDirectory(prefix='silica-build-checkout-') as temporary:
             root = Path(temporary)

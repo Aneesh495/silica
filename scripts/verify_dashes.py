@@ -21,7 +21,7 @@ ALLOWED_EXTENSIONS = {
 def scan_file(filepath):
     errors = []
     try:
-        with open(filepath, 'r', encoding='utf-8', errors='replace') as f:
+        with open(filepath, 'r', encoding='utf-8') as f:
             for lineno, line in enumerate(f, 1):
                 for char, name in FORBIDDEN:
                     if char in line:
