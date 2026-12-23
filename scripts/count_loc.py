@@ -15,7 +15,7 @@ def count_lines(filepath):
     in_block_comment = False
     
     try:
-        with open(filepath, 'r', encoding='utf-8', errors='replace') as f:
+        with open(filepath, 'r', encoding='utf-8', errors='strict') as f:
             for line in f:
                 total += 1
                 stripped = line.strip()
@@ -32,12 +32,12 @@ def count_lines(filepath):
                     if '*/' not in stripped:
                         in_block_comment = True
                     continue
-                if stripped.startswith('//') or stripped.startswith('#'):
+                if stripped.startswith('//'):
                     comment += 1
                     continue
                 code += 1
-    except Exception:
-        pass
+    except (OSError, UnicodeError) as error:
+        raise ValueError(f'{filepath}: {error}') from error
     return total, code, comment, blank
 
 def main():
@@ -52,9 +52,11 @@ def main():
         'Documentation (.md)': {'extensions': ('.md',), 'dirs': ('docs', 'README.md'), 'total': 0, 'code': 0, 'comment': 0, 'blank': 0, 'files': 0},
     }
     
-    for dirpath, _, filenames in os.walk(root):
-        if '.git' in dirpath or 'build' in dirpath:
-            continue
+    def traversal_error(error):
+        raise ValueError(f'{error.filename}: {error}') from error
+
+    for dirpath, dirnames, filenames in os.walk(root, onerror=traversal_error):
+        dirnames[:] = [name for name in dirnames if name not in {'.git', 'build'}]
         relpath = os.path.relpath(dirpath, root)
         for fname in filenames:
             ext = os.path.splitext(fname)[1]
@@ -64,7 +66,7 @@ def main():
             for cat_name, cat_data in categories.items():
                 match_dir = False
                 for d in cat_data['dirs']:
-                    if rel_file.startswith(d) or relpath.startswith(d):
+                    if rel_file == d or rel_file.startswith(d + os.sep):
                         match_dir = True
                         break
                 if match_dir and ext in cat_data['extensions']:
@@ -96,4 +98,8 @@ def main():
     print("=" * 76)
 
 if __name__ == '__main__':
-    main()
+    try:
+        main()
+    except ValueError as error:
+        print(error, file=sys.stderr)
+        sys.exit(1)
