@@ -16,6 +16,15 @@ struct PointCloud {
     std::vector<std::array<float, 4>> normals;
 };
 
+// Density diagnostics of the exact occupied voxel grid, independently of output order.
+struct VoxelPopulation {
+    size_t occupied_cells{0};
+    size_t accepted_points{0};
+    size_t outside_points{0};
+    size_t max_cell_population{0};
+    double effective_cells{0.0};
+};
+
 struct ICPResult {
     std::array<float, 16> transform{};
     float fitness_score{0.0f};
@@ -43,7 +52,8 @@ public:
         float voxel_size,
         const std::array<float, 3>& origin,
         const std::array<int, 3>& grid_dims,
-        size_t& out_downsampled_count);
+        size_t& out_downsampled_count,
+        VoxelPopulation* population = nullptr);
 
     // Surface Normal and Curvature Estimation (PCA)
     std::shared_ptr<core::Buffer> estimate_normals(
