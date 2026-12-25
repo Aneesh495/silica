@@ -25,6 +25,13 @@ struct VoxelPopulation {
     double effective_cells{0.0};
 };
 
+// Exact mathematical coassignment probability for two points under independent
+// uniformly distributed grid phases on each axis. Infinite grid only: finite
+// grid clipping and floating-point kernel rounding are not modeled.
+double voxel_phase_coassignment_probability(const std::array<double, 3>& a,
+                                             const std::array<double, 3>& b,
+                                             double voxel_size);
+
 struct ICPResult {
     std::array<float, 16> transform{};
     float fitness_score{0.0f};
