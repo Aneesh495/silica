@@ -6,6 +6,23 @@
 
 namespace silica::pointcloud {
 
+double voxel_phase_coassignment_probability(const std::array<double, 3>& a,
+                                             const std::array<double, 3>& b,
+                                             double voxel_size) {
+    SILICA_CHECK_THROW(std::isfinite(voxel_size) && voxel_size > 0,
+                       "Voxel size must be positive and finite");
+    double probability = 1.0;
+    for (size_t axis = 0; axis < 3; ++axis) {
+        SILICA_CHECK_THROW(std::isfinite(a[axis]) && std::isfinite(b[axis]),
+                           "Voxel pair coordinates must be finite");
+        const double separation = std::abs(a[axis] - b[axis]);
+        // An overflowing finite-coordinate difference is necessarily larger
+        // than every finite voxel size, and contributes zero.
+        probability *= separation >= voxel_size ? 0.0 : 1.0 - separation / voxel_size;
+    }
+    return probability;
+}
+
 PointCloudEngine::PointCloudEngine(std::shared_ptr<core::Context> context,
                                    std::shared_ptr<core::CommandQueue> queue)
     : context_(std::move(context)), queue_(std::move(queue)) {

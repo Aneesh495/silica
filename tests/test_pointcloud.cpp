@@ -1,6 +1,8 @@
 #include "test_framework.hpp"
 #include "silica/silica.hpp"
 #include <cmath>
+#include <limits>
+#include <exception>
 
 using namespace silica;
 
@@ -103,4 +105,45 @@ SILICA_TEST(PointCloud, VoxelPopulationConcentration) {
     ASSERT_EQ(density.outside_points, 1u);
     ASSERT_EQ(density.max_cell_population, 100u);
     ASSERT_TRUE(std::abs(density.effective_cells - 10201.0/10001.0) < 1e-9);
+}
+
+SILICA_TEST(PointCloud, VoxelPhaseAnalyticAndNativeSweep) {
+    using pointcloud::voxel_phase_coassignment_probability;
+    const std::array<double, 3> a{1.0, 1.0, 1.0};
+    const std::array<double, 3> b{1.25, 1.0, 1.0};
+    ASSERT_TRUE(std::abs(voxel_phase_coassignment_probability(a, b, 1.0) - 0.75) < 1e-12);
+    ASSERT_TRUE(std::abs(voxel_phase_coassignment_probability(a, {1.25, 1.5, 1.0}, 1.0) - 0.375) < 1e-12);
+    ASSERT_TRUE(voxel_phase_coassignment_probability(a, a, 1.0) == 1.0);
+    ASSERT_TRUE(voxel_phase_coassignment_probability(a, {2.0, 1.0, 1.0}, 1.0) == 0.0);
+    bool rejected = false;
+    try { (void)voxel_phase_coassignment_probability(a, b, 0.0); }
+    catch (const std::exception&) { rejected = true; }
+    ASSERT_TRUE(rejected);
+    rejected = false;
+    try { (void)voxel_phase_coassignment_probability(a, {1.0, 1.0, std::numeric_limits<double>::infinity()}, 1.0); }
+    catch (const std::exception&) { rejected = true; }
+    ASSERT_TRUE(rejected);
+    ASSERT_TRUE(voxel_phase_coassignment_probability({-3.0, 5.0, -1.0}, {-2.75, 5.0, -1.0}, 1.0) == 0.75);
+
+    auto context = core::Context::create();
+    auto queue = core::CommandQueue::create(context);
+    pointcloud::PointCloudEngine engine(context, queue);
+    std::vector<cl_float4> points{{1.0f,1.0f,1.0f,1.0f}, {1.25f,1.0f,1.0f,1.0f}};
+    auto buf = core::Buffer::create_from_host<cl_float4>(context, queue, points);
+    size_t coassigned = 0;
+    for (int phase = 0; phase < 16; ++phase) {
+        const float origin = -1.0f + static_cast<float>(phase) / 16.0f;
+        size_t output_count = 0;
+        pointcloud::VoxelPopulation population;
+        auto result = engine.downsample_voxel_grid(buf, points.size(), 1.0f, {origin,0,0},
+                                                   {4,4,4}, output_count, &population);
+        ASSERT_TRUE(result != nullptr);
+        ASSERT_EQ(population.accepted_points, 2u);
+        ASSERT_EQ(population.outside_points, 0u);
+        ASSERT_TRUE(output_count == 1 || output_count == 2);
+        coassigned += output_count == 1;
+    }
+    ASSERT_EQ(coassigned, 12u);
+    ASSERT_TRUE(std::abs(static_cast<double>(coassigned)/16.0 -
+                         voxel_phase_coassignment_probability(a, b, 1.0)) < 1e-12);
 }
