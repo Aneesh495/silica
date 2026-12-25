@@ -53,7 +53,8 @@ std::shared_ptr<core::Buffer> PointCloudEngine::downsample_voxel_grid(
     float voxel_size,
     const std::array<float, 3>& origin,
     const std::array<int, 3>& grid_dims,
-    size_t& out_downsampled_count) {
+    size_t& out_downsampled_count,
+    VoxelPopulation* population) {
     
     SILICA_CHECK_THROW(in_points != nullptr, "Input points buffer is null");
 
@@ -107,6 +108,30 @@ std::shared_ptr<core::Buffer> PointCloudEngine::downsample_voxel_grid(
     std::vector<uint32_t> final_count(1, 0);
     counter_buf->read(queue_, final_count.data(), sizeof(uint32_t));
     out_downsampled_count = final_count[0];
+
+    // Counts are already produced by the GPU accumulator. Only an explicit
+    // diagnostic request incurs the additional host readback.
+    if (population) {
+        counts_buf->read(queue_, zero_counts.data(), zero_counts.size() * sizeof(uint32_t));
+        VoxelPopulation summary;
+        double squares = 0.0;
+        for (uint32_t count : zero_counts) {
+            if (!count) continue;
+            ++summary.occupied_cells;
+            summary.accepted_points += count;
+            summary.max_cell_population = std::max(summary.max_cell_population, static_cast<size_t>(count));
+            squares += static_cast<double>(count) * count;
+        }
+        SILICA_CHECK_THROW(summary.accepted_points <= num_points &&
+                           summary.occupied_cells == out_downsampled_count,
+                           "Voxel population disagrees with compaction");
+        summary.outside_points = num_points - summary.accepted_points;
+        if (squares > 0.0) {
+            double n = static_cast<double>(summary.accepted_points);
+            summary.effective_cells = n*n/squares;
+        }
+        *population = summary;
+    }
 
     return out_pts_buf;
 }

@@ -83,3 +83,24 @@ SILICA_TEST(PointCloud, NormalEstimationPCA) {
     size_t center_idx = plane_pts.size() / 2;
     ASSERT_TRUE(std::abs(normals[center_idx].s[2]) > 0.5f);
 }
+
+SILICA_TEST(PointCloud, VoxelPopulationConcentration) {
+    auto context = core::Context::create();
+    auto queue = core::CommandQueue::create(context);
+    pointcloud::PointCloudEngine engine(context, queue);
+    std::vector<cl_float4> points(100, cl_float4{0.1f, 0.1f, 0.1f, 1.0f});
+    points.push_back({1.1f, 0.1f, 0.1f, 1.0f});
+    points.push_back({-1.0f, 0.1f, 0.1f, 1.0f});
+    auto buf = core::Buffer::create_from_host<cl_float4>(context, queue, points);
+    size_t out_count = 0;
+    pointcloud::VoxelPopulation density;
+    auto result = engine.downsample_voxel_grid(buf, points.size(), 1.0f,
+                                               {0,0,0}, {2,1,1}, out_count, &density);
+    ASSERT_TRUE(result != nullptr);
+    ASSERT_EQ(out_count, 2u);
+    ASSERT_EQ(density.occupied_cells, 2u);
+    ASSERT_EQ(density.accepted_points, 101u);
+    ASSERT_EQ(density.outside_points, 1u);
+    ASSERT_EQ(density.max_cell_population, 100u);
+    ASSERT_TRUE(std::abs(density.effective_cells - 10201.0/10001.0) < 1e-9);
+}
